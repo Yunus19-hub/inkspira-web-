@@ -1,0 +1,61 @@
+@import "tailwindcss";
+
+@layer base {
+  body {
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    background-color: #0b0b0d;
+    color: #f4f4f5;
+    overflow-x: hidden;
+  }
+
+  .font-display {
+    font-family: 'Cinzel', Georgia, serif;
+  }
+}
+
+/* İnce koyu-altın kaydırma çubuğu */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #111114;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #2b261b;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #d4af37;
+}
+
+/* Özel altın sürgü (range slider) stili */
+input[type='range'].ink-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 5px;
+  border-radius: 9999px;
+  background: #27272a;
+  outline: none;
+}
+
+input[type='range'].ink-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: linear-gradient(135deg, #f3d57b 0%, #c89b2b 100%);
+  border: 2px solid #0b0b0d;
+  cursor: pointer;
+  box-shadow: 0 0 10px rgba(212, 175, 55, 0.45);
+  transition: transform 0.15s ease;
+}
+
+input[type='range'].ink-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.15);
+}
