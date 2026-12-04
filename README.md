@@ -11,10 +11,11 @@ Tarayıcıda çalışan etkileşimli **3B dövme ön izleme ve teklif brifi** we
 - **Gerçek 3B Yüzey Kaplama (*Decal Projection*):** `Three.js`, `Raycaster` ve `DecalGeometry` kullanılarak 2B şablonlar 3B vücut kıvrımlarına (omuz, ön kol, sırt, göğüs vb.) sarılır.
 - **Pürüzsüz Normal & Sızma Filtresi:** Çok parçalı 3B modelde (*multi-mesh GLB*) köşe normalleri *barycentric* interpolasyonla yumuşatılır; ters bakan ve başka uzva taşan üçgenler temizlenir.
 - **İmlece Odaklı Yakınlaştırma (*Zoom-to-Cursor*):** Fare tekerleği imlecin gösterdiği tam bölgeye (baş, bilek, omuz vb.) yakınlaşır ve dönüş eksenini oraya kaydırır.
-- **Tam Dönüşüm & Konum Kontrolleri:** Boyut (`~cm`), hassas açı (`-180°..+180°`), hızlı `±45°`, yatay/dikey aynalama, mürekkep yoğunluğu, 4 ten tonu ve `Yerleştir` / `Seçiliyi Taşı` / `İncele` modları.
+- **Tam Dönüşüm, Mürekkep & Işık Kontrolleri (V2):** 12 vektör şablon + anlık arama, 4 gerçekçi mürekkep tonu (Siyah, İyileşmiş Füme, Kırmızı, Koyu Lacivert), boyut (`~cm`), hassas açı (`-180°..+180°`), hızlı `±45°`, yatay/dikey aynalama, 4 ten tonu, 3 stüdyo ışık modu (Stüdyo / Gün Işığı / Gece) ve tek tıkla **360° Vitrin Dönüşü (*Turntable*)**.
+- **Tam Mobil Uyumluluk:** Telefon ekranlarında `Katalog` / `3B Sahne` / `Ayarlar` alt sekme geçişiyle tam ekran 3B inceleme.
 - **Kendi Tasarımını Yükle (Güvenli Doğrulama):** Yalnızca izin verilen dosya tipleri (`PNG`, `SVG`, `WEBP`) ve `4 MB` üst sınır kontrolüyle istemci tarafında güvenli ön izleme.
 - **Tarayıcı Kaydı (`localStorage`):** Otomatik taslak koruma ve isimlendirilebilir **Kayıtlı Kombinler** (depolama kotası taşma korumalı).
-- **İndirilebilir Teklif Brifi Kartı (1200×1540 PNG) + DM Özeti:** Sanatçıların tasarım kopyalanması kaygısını gözeterek *"birebir kopya yerine özgün sanatçı yorumu için konum/boyut referansı"* notuyla profesyonel özet kartı üretir.
+- **İndirilebilir Teklif Brifi Kartı (1200×1540 PNG) + DM Özeti:** Sanatçıların tasarım kopyalanması kaygısını gözeterek *"birebir kopya yerine özgün sanatçı yorumu için konum/boyut referansı"* notu ve tahmini seans süresiyle profesyonel özet kartı üretir.
 
 ---
 

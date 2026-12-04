@@ -8,7 +8,9 @@ import {
   RotateCcw,
   RotateCw,
   Save,
+  Search,
   Sparkles,
+  Sun,
   Trash2,
   Undo2,
   Upload,
@@ -17,10 +19,14 @@ import {
   FlipHorizontal2,
   FlipVertical2,
   Move,
+  RefreshCw,
+  Palette,
 } from 'lucide-react';
 import TattooCanvas3D from './components/TattooCanvas3D';
 import QuoteBriefModal from './components/QuoteBriefModal';
 import {
+  INK_COLORS,
+  LIGHTING_PRESETS,
   SKIN_TONES,
   TATTOO_CATALOG,
   TATTOO_STYLES,
@@ -54,10 +60,10 @@ export default function App() {
   const canvas3DRef = useRef(null);
   const fileInputRef = useRef(null);
 
-  // İlk açılışta tarayıcı hafızasındaki (localStorage) son taslağı geri yükle
   const initialDraft = useMemo(() => loadDraft(), []);
 
   const [selectedStyle, setSelectedStyle] = useState('Tümü');
+  const [searchQuery, setSearchQuery] = useState('');
   const [customTattoos, setCustomTattoos] = useState(
     () => initialDraft?.customTattoos || []
   );
@@ -67,6 +73,9 @@ export default function App() {
     const savedToneId = initialDraft?.skinToneId;
     return SKIN_TONES.find((t) => t.id === savedToneId) || SKIN_TONES[1];
   });
+  const [lightingPreset, setLightingPreset] = useState('studio');
+  const [autoRotate, setAutoRotate] = useState(false);
+
   const [placements, setPlacements] = useState(
     () => initialDraft?.placements || []
   );
@@ -75,9 +84,10 @@ export default function App() {
     return list.length > 0 ? list[list.length - 1].id : null;
   });
 
-  // Kayıtlı kombinler ve sağ panel sekmesi ('layers' | 'saved')
+  // Sağ panel sekmesi ve mobil alt sekme ('catalog' | 'stage' | 'controls')
   const [savedLooks, setSavedLooks] = useState(() => loadSavedLooks());
   const [rightTab, setRightTab] = useState('layers');
+  const [mobileTab, setMobileTab] = useState('stage');
   const [lookNameInput, setLookNameInput] = useState('');
 
   // Teklif Brifi penceresi
@@ -85,9 +95,8 @@ export default function App() {
   const [briefScreenshot, setBriefScreenshot] = useState(null);
 
   const [toast, setToast] = useState(null);
-  const [draftSyncStatus, setDraftSyncStatus] = useState('saved'); // 'saved' | 'quota'
+  const [draftSyncStatus, setDraftSyncStatus] = useState('saved');
 
-  // Taslak değişikliklerini otomatik tarayıcı hafızasına kaydet
   useEffect(() => {
     const res = saveDraft({
       placements,
@@ -107,9 +116,18 @@ export default function App() {
   }, [customTattoos]);
 
   const filteredTattoos = useMemo(() => {
-    if (selectedStyle === 'Tümü') return allTattoos;
-    return allTattoos.filter((t) => t.style === selectedStyle);
-  }, [allTattoos, selectedStyle]);
+    const q = searchQuery.trim().toLocaleLowerCase('tr-TR');
+    return allTattoos.filter((t) => {
+      const styleMatch = selectedStyle === 'Tümü' || t.style === selectedStyle;
+      if (!styleMatch) return false;
+      if (!q) return true;
+      return (
+        t.name.toLocaleLowerCase('tr-TR').includes(q) ||
+        t.style.toLocaleLowerCase('tr-TR').includes(q) ||
+        (t.description || '').toLocaleLowerCase('tr-TR').includes(q)
+      );
+    });
+  }, [allTattoos, selectedStyle, searchQuery]);
 
   const activeTattoo = useMemo(
     () => allTattoos.find((t) => t.id === activeTattooId) || allTattoos[0],
@@ -143,6 +161,7 @@ export default function App() {
       rotation: 0,
       flipX: false,
       flipY: false,
+      inkColor: INK_COLORS[0].hex,
       opacity: 0.88,
     };
 
@@ -203,7 +222,6 @@ export default function App() {
     showToast('Tüm dövmeler temizlendi.');
   };
 
-  // Mevcut 3B kombini isimlendirerek tarayıcıya kaydet
   const handleSaveCurrentLook = () => {
     if (placements.length === 0) {
       showToast('Kaydetmek için önce vücuda en az 1 dövme yerleştir.');
@@ -233,7 +251,6 @@ export default function App() {
     const result = persistSavedLooks(nextList);
 
     if (!result.ok) {
-      // Küçük görselsiz kaydetmeyi dene (tarayıcı 5 MB kotasını aşmamak için)
       const lightweightLook = { ...newLook, thumbnail: null };
       const retry = persistSavedLooks([lightweightLook, ...savedLooks]);
       if (retry.ok) {
@@ -262,6 +279,7 @@ export default function App() {
     setSelectedPlacementId(lastId);
     const tone = SKIN_TONES.find((t) => t.id === look.skinToneId);
     if (tone) setSkinTone(tone);
+    setMobileTab('stage');
     showToast(`"${look.name}" yüklendi.`);
   };
 
@@ -311,7 +329,9 @@ export default function App() {
       setCustomTattoos((prev) => [customItem, ...prev]);
       setActiveTattooId(customItem.id);
       setSelectedStyle('Tümü');
+      setSearchQuery('');
       setMode('place');
+      setMobileTab('stage');
       showToast(`"${customItem.name}" eklendi. Vücutta istediğin yere tıkla!`);
     };
     reader.readAsDataURL(file);
@@ -330,21 +350,21 @@ export default function App() {
   return (
     <div className="flex h-screen w-screen flex-col overflow-hidden bg-[#0b0b0d] text-zinc-100">
       {/* ÜST MENÜ */}
-      <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-amber-500/15 bg-[#101014]/95 px-5 py-3 backdrop-blur-md">
-        <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-amber-400/30 bg-gradient-to-br from-amber-500/20 to-zinc-900 shadow-[0_0_20px_rgba(212,175,55,0.18)]">
+      <header className="flex shrink-0 flex-wrap items-center justify-between gap-2.5 border-b border-amber-500/15 bg-[#101014]/95 px-4 py-2.5 backdrop-blur-md lg:px-5">
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-8 w-8 items-center justify-center rounded-xl border border-amber-400/30 bg-gradient-to-br from-amber-500/20 to-zinc-900 shadow-[0_0_20px_rgba(212,175,55,0.18)] lg:h-9 lg:w-9">
             <Sparkles className="h-4 w-4 text-amber-300" />
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="font-display text-lg font-semibold tracking-[0.22em] text-zinc-50">
+              <h1 className="font-display text-base font-semibold tracking-[0.22em] text-zinc-50 lg:text-lg">
                 INKSPIRA
               </h1>
               <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider text-amber-300">
-                3B Stüdyo V1
+                3B Stüdyo V2
               </span>
             </div>
-            <p className="text-[11px] text-zinc-400">
+            <p className="hidden text-[11px] text-zinc-400 sm:block">
               {draftSyncStatus === 'saved'
                 ? 'Otomatik tarayıcı kaydı aktif'
                 : 'Büyük dosya: tarayıcı kayıt kotası dolu'}
@@ -352,8 +372,8 @@ export default function App() {
           </div>
         </div>
 
-        {/* Mod Seçici */}
-        <div className="flex items-center rounded-xl border border-zinc-800 bg-[#15151a] p-1">
+        {/* Mod Seçici (Masaüstü) */}
+        <div className="hidden items-center rounded-xl border border-zinc-800 bg-[#15151a] p-1 md:flex">
           <button
             onClick={() => setMode('place')}
             className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
@@ -396,7 +416,7 @@ export default function App() {
         </div>
 
         {/* Ten Rengi + Ön İzleme + Teklif Brifi */}
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2">
           <div
             className="hidden items-center gap-1.5 rounded-xl border border-zinc-800 bg-[#15151a] px-2.5 py-1.5 xl:flex"
             title="Ten tonu seçimi"
@@ -419,8 +439,8 @@ export default function App() {
 
           <button
             onClick={handleScreenshot}
-            title="Sadece 3B ekran görüntüsünü PNG indir"
-            className="flex items-center gap-1.5 rounded-xl border border-zinc-700 bg-[#15151a] px-3 py-2 text-xs font-medium text-zinc-200 transition hover:border-amber-400/50 hover:text-amber-200"
+            title="3B ekran görüntüsünü PNG indir"
+            className="flex items-center gap-1.5 rounded-xl border border-zinc-700 bg-[#15151a] px-2.5 py-2 text-xs font-medium text-zinc-200 transition hover:border-amber-400/50 hover:text-amber-200"
           >
             <Camera className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">PNG Al</span>
@@ -428,10 +448,11 @@ export default function App() {
 
           <button
             onClick={handleOpenBriefModal}
-            className="flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 px-3.5 py-2 text-xs font-bold text-zinc-950 shadow-[0_0_20px_rgba(245,158,11,0.28)] transition hover:brightness-110"
+            className="flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 px-3 py-2 text-xs font-bold text-zinc-950 shadow-[0_0_20px_rgba(245,158,11,0.28)] transition hover:brightness-110"
           >
             <FileText className="h-3.5 w-3.5" />
-            Teklif Brifi Kartı
+            <span className="hidden sm:inline">Teklif Brifi Kartı</span>
+            <span className="sm:hidden">Brif</span>
           </button>
         </div>
       </header>
@@ -439,11 +460,15 @@ export default function App() {
       {/* ANA ÇALIŞMA ALANI */}
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         {/* SOL PANEL: DÖVME KATALOĞU */}
-        <aside className="flex w-full shrink-0 flex-col border-b border-zinc-800/80 bg-[#101014] lg:w-80 lg:border-r lg:border-b-0">
+        <aside
+          className={`${
+            mobileTab === 'catalog' ? 'flex' : 'hidden'
+          } min-h-0 flex-1 flex-col bg-[#101014] lg:flex lg:w-80 lg:flex-none lg:border-r lg:border-zinc-800/80`}
+        >
           <div className="border-b border-zinc-800/80 p-4">
             <div className="flex items-center justify-between">
               <h2 className="text-xs font-semibold uppercase tracking-widest text-amber-300/90">
-                Dövme Kataloğu
+                Dövme Kataloğu ({filteredTattoos.length})
               </h2>
               <button
                 onClick={() => fileInputRef.current?.click()}
@@ -461,7 +486,19 @@ export default function App() {
               />
             </div>
 
-            <div className="mt-3 flex flex-wrap gap-1.5">
+            {/* Arama Kutusu */}
+            <div className="relative mt-3">
+              <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-zinc-500" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Model veya tarz ara (ör. ejderha, anka)..."
+                className="w-full rounded-xl border border-zinc-800 bg-[#15151a] py-1.5 pr-3 pl-8 text-xs text-zinc-100 placeholder-zinc-500 outline-none focus:border-amber-400/50"
+              />
+            </div>
+
+            <div className="mt-2.5 flex flex-wrap gap-1.5">
               {TATTOO_STYLES.map((style) => (
                 <button
                   key={style}
@@ -478,7 +515,7 @@ export default function App() {
             </div>
           </div>
 
-          <div className="grid max-h-48 grid-cols-2 gap-2.5 overflow-y-auto p-3.5 lg:max-h-none lg:flex-1">
+          <div className="grid flex-1 grid-cols-2 content-start gap-2.5 overflow-y-auto p-3.5 sm:grid-cols-3 lg:grid-cols-2">
             {filteredTattoos.map((tattoo) => {
               const isActive = activeTattoo?.id === tattoo.id;
               return (
@@ -487,6 +524,7 @@ export default function App() {
                   onClick={() => {
                     setActiveTattooId(tattoo.id);
                     setMode('place');
+                    setMobileTab('stage');
                   }}
                   className={`group flex flex-col overflow-hidden rounded-2xl border p-2 text-left transition ${
                     isActive
@@ -512,11 +550,20 @@ export default function App() {
                 </button>
               );
             })}
+            {filteredTattoos.length === 0 && (
+              <div className="col-span-full py-10 text-center text-xs text-zinc-500">
+                Aramana uygun dövme bulunamadı.
+              </div>
+            )}
           </div>
         </aside>
 
         {/* ORTA ALAN: 3B SAHNE */}
-        <main className="relative flex-1 min-h-[340px]">
+        <main
+          className={`${
+            mobileTab === 'stage' ? 'relative flex' : 'hidden'
+          } min-h-0 flex-1 lg:relative lg:flex`}
+        >
           <TattooCanvas3D
             ref={canvas3DRef}
             placements={placements}
@@ -524,41 +571,79 @@ export default function App() {
             activeTattoo={activeTattoo}
             mode={mode}
             skinTone={skinTone}
+            lightingPreset={lightingPreset}
+            autoRotate={autoRotate}
             onPlaceTattoo={handlePlaceTattoo}
             onMoveSelectedTattoo={handleMoveSelectedTattoo}
             onSelectPlacement={setSelectedPlacementId}
           />
 
-          <div className="pointer-events-none absolute top-4 left-1/2 z-10 -translate-x-1/2">
+          {/* Üst Bilgi Bandı */}
+          <div className="pointer-events-none absolute top-3 left-1/2 z-10 w-[92%] max-w-md -translate-x-1/2">
             <div className="rounded-full border border-amber-400/25 bg-[#0e0e12]/85 px-4 py-1.5 text-center text-[11px] text-zinc-200 backdrop-blur-md">
               {mode === 'place' && (
                 <span>
-                  Seçili şablon:{' '}
+                  Seçili:{' '}
                   <strong className="text-amber-300">{activeTattoo?.name}</strong> —
                   vücutta istediğin noktaya tıkla
                 </span>
               )}
               {mode === 'move' && (
                 <span>
-                  Taşıma modu:{' '}
+                  Taşıma:{' '}
                   <strong className="text-sky-300">{selectedPlacement?.name}</strong>{' '}
-                  — yeni konum için vücutta bir noktaya tıkla
+                  — yeni konum için vücuda tıkla
                 </span>
               )}
               {mode === 'inspect' && (
                 <span>
-                  İnceleme modu — tekerlekle imlecin olduğu yere yakınlaş, sürükle-döndür
+                  İnceleme modu — tekerlekle imlecin olduğu yere yakınlaş
                 </span>
               )}
             </div>
           </div>
 
-          <div className="absolute bottom-4 left-1/2 z-10 flex -translate-x-1/2 items-center gap-1.5 rounded-2xl border border-zinc-800/90 bg-[#101014]/85 p-1.5 backdrop-blur-md">
+          {/* Sağ Üst Stüdyo Işık & 360° Vitrin Dönüşü */}
+          <div className="absolute top-14 right-3 z-10 flex flex-col items-end gap-1.5 sm:top-4">
+            <div className="flex items-center gap-1 rounded-xl border border-zinc-800/90 bg-[#101014]/85 p-1 backdrop-blur-md">
+              <Sun className="ml-1.5 h-3.5 w-3.5 text-amber-400/80" />
+              {LIGHTING_PRESETS.map((preset) => (
+                <button
+                  key={preset.id}
+                  onClick={() => setLightingPreset(preset.id)}
+                  className={`rounded-lg px-2 py-1 text-[10px] font-medium transition ${
+                    lightingPreset === preset.id
+                      ? 'bg-amber-400 text-zinc-950'
+                      : 'text-zinc-400 hover:text-zinc-200'
+                  }`}
+                >
+                  {preset.name}
+                </button>
+              ))}
+            </div>
+
+            <button
+              onClick={() => setAutoRotate((v) => !v)}
+              className={`flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-[11px] font-medium backdrop-blur-md transition ${
+                autoRotate
+                  ? 'border-amber-400/70 bg-amber-400/20 text-amber-200 shadow-[0_0_16px_rgba(245,158,11,0.25)]'
+                  : 'border-zinc-800/90 bg-[#101014]/85 text-zinc-300 hover:border-amber-400/40 hover:text-amber-200'
+              }`}
+            >
+              <RefreshCw
+                className={`h-3 w-3 ${autoRotate ? 'animate-spin' : ''}`}
+              />
+              360° Vitrin
+            </button>
+          </div>
+
+          {/* Alt Kamera Kısayolları */}
+          <div className="absolute bottom-3 left-1/2 z-10 flex max-w-[94%] -translate-x-1/2 items-center gap-1 overflow-x-auto rounded-2xl border border-zinc-800/90 bg-[#101014]/85 p-1.5 backdrop-blur-md">
             {CAMERA_BUTTONS.map((btn) => (
               <button
                 key={btn.key}
                 onClick={() => canvas3DRef.current?.setCameraPreset(btn.key)}
-                className="rounded-xl px-3 py-1.5 text-[11px] font-medium text-zinc-300 transition hover:bg-amber-400/15 hover:text-amber-300"
+                className="shrink-0 rounded-xl px-2.5 py-1.5 text-[11px] font-medium text-zinc-300 transition hover:bg-amber-400/15 hover:text-amber-300"
               >
                 {btn.label}
               </button>
@@ -566,15 +651,18 @@ export default function App() {
           </div>
 
           {toast && (
-            <div className="pointer-events-none absolute bottom-16 left-1/2 z-20 -translate-x-1/2 rounded-xl border border-amber-400/40 bg-[#141210]/95 px-4 py-2 text-xs font-medium text-amber-200 shadow-lg backdrop-blur-md">
+            <div className="pointer-events-none absolute bottom-16 left-1/2 z-20 -translate-x-1/2 rounded-xl border border-amber-400/40 bg-[#141210]/95 px-4 py-2 text-center text-xs font-medium text-amber-200 shadow-lg backdrop-blur-md">
               {toast}
             </div>
           )}
         </main>
 
         {/* SAĞ PANEL: DÖVME AYARLARI + KATMANLAR / KAYITLI KOMBİNLER */}
-        <aside className="flex w-full shrink-0 flex-col border-t border-zinc-800/80 bg-[#101014] lg:w-84 lg:border-t-0 lg:border-l">
-          {/* Üst: Aktif Dövme Ayarları */}
+        <aside
+          className={`${
+            mobileTab === 'controls' ? 'flex' : 'hidden'
+          } min-h-0 flex-1 flex-col bg-[#101014] lg:flex lg:w-84 lg:flex-none lg:border-l lg:border-zinc-800/80`}
+        >
           <div className="border-b border-zinc-800/80 p-4">
             <div className="flex items-center justify-between">
               <h2 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-widest text-amber-300/90">
@@ -601,6 +689,26 @@ export default function App() {
               </div>
             </div>
 
+            {/* Mobilde Ten Rengi Seçici */}
+            <div className="mt-3 flex items-center justify-between rounded-xl border border-zinc-800/80 bg-[#15151a] px-3 py-2 xl:hidden">
+              <span className="text-[11px] text-zinc-400">Ten Tonu:</span>
+              <div className="flex items-center gap-2">
+                {SKIN_TONES.map((tone) => (
+                  <button
+                    key={tone.id}
+                    onClick={() => setSkinTone(tone)}
+                    title={tone.name}
+                    className={`h-5 w-5 rounded-full border-2 transition ${
+                      skinTone.id === tone.id
+                        ? 'scale-110 border-amber-300'
+                        : 'border-zinc-700'
+                    }`}
+                    style={{ backgroundColor: tone.color }}
+                  />
+                ))}
+              </div>
+            </div>
+
             {selectedPlacement ? (
               <div className="mt-3.5 space-y-3.5">
                 <div className="flex items-center justify-between rounded-xl border border-amber-500/20 bg-amber-500/5 px-3 py-2">
@@ -614,15 +722,15 @@ export default function App() {
                   </div>
                   <div className="flex items-center gap-1">
                     <button
-                      onClick={() =>
-                        setMode(mode === 'move' ? 'place' : 'move')
-                      }
+                      onClick={() => {
+                        setMode(mode === 'move' ? 'place' : 'move');
+                        setMobileTab('stage');
+                      }}
                       className={`rounded-lg px-2 py-1 text-[11px] font-medium transition ${
                         mode === 'move'
                           ? 'bg-sky-400 text-zinc-950'
                           : 'border border-zinc-700 text-zinc-300 hover:border-sky-400/50 hover:text-sky-300'
                       }`}
-                      title="Bu dövmeyi yeni noktaya taşı"
                     >
                       Taşı
                     </button>
@@ -636,6 +744,35 @@ export default function App() {
                   </div>
                 </div>
 
+                {/* Mürekkep Rengi Seçici (V2) */}
+                <div className="flex items-center justify-between rounded-xl border border-zinc-800/90 bg-[#15151a] px-3 py-2">
+                  <span className="flex items-center gap-1.5 text-xs text-zinc-400">
+                    <Palette className="h-3.5 w-3.5 text-amber-400/80" />
+                    Mürekkep
+                  </span>
+                  <div className="flex items-center gap-2">
+                    {INK_COLORS.map((ink) => {
+                      const activeInk =
+                        (selectedPlacement.inkColor || '#111111') === ink.hex;
+                      return (
+                        <button
+                          key={ink.id}
+                          onClick={() =>
+                            updateSelectedPlacement({ inkColor: ink.hex })
+                          }
+                          title={ink.name}
+                          className={`h-5 w-5 rounded-full border-2 transition ${
+                            activeInk
+                              ? 'scale-110 border-amber-300 shadow-[0_0_8px_rgba(245,158,11,0.55)]'
+                              : 'border-zinc-600 hover:scale-105'
+                          }`}
+                          style={{ backgroundColor: ink.hex }}
+                        />
+                      );
+                    })}
+                  </div>
+                </div>
+
                 {/* Çevirme ve Aynalama */}
                 <div className="grid grid-cols-5 gap-1.5">
                   <button
@@ -644,7 +781,7 @@ export default function App() {
                         flipX: !selectedPlacement.flipX,
                       })
                     }
-                    title="Yatay Aynala (Sağ/Sol Çevir)"
+                    title="Yatay Aynala"
                     className={`flex items-center justify-center rounded-lg border py-1.5 text-xs transition ${
                       selectedPlacement.flipX
                         ? 'border-amber-400 bg-amber-400/20 text-amber-200'
@@ -659,7 +796,7 @@ export default function App() {
                         flipY: !selectedPlacement.flipY,
                       })
                     }
-                    title="Dikey Aynala (Baş Aşağı Çevir)"
+                    title="Dikey Aynala"
                     className={`flex items-center justify-center rounded-lg border py-1.5 text-xs transition ${
                       selectedPlacement.flipY
                         ? 'border-amber-400 bg-amber-400/20 text-amber-200'
@@ -700,7 +837,7 @@ export default function App() {
                         flipY: false,
                       })
                     }
-                    title="Açıyı ve aynalamayı sıfırla"
+                    title="Sıfırla"
                     className="rounded-lg border border-zinc-800 bg-zinc-900 py-1.5 text-[11px] font-medium text-zinc-400 transition hover:border-zinc-700 hover:text-zinc-100"
                   >
                     0°
@@ -777,13 +914,13 @@ export default function App() {
             ) : (
               <div className="mt-3.5 rounded-2xl border border-dashed border-zinc-800 bg-zinc-900/40 p-3.5 text-center">
                 <p className="text-xs text-zinc-400">
-                  Soldan bir şablon seçip 3B modelde istediğin noktaya tıkla.
+                  Katalogdan bir şablon seçip 3B modelde istediğin noktaya tıkla.
                 </p>
               </div>
             )}
           </div>
 
-          {/* Alt Sekmeli Alan: Vücuttaki Dövmeler | Kayıtlı Kombinler */}
+          {/* Alt Sekmeli Alan: Katmanlar | Kayıtlılar */}
           <div className="flex min-h-0 flex-1 flex-col p-4">
             <div className="grid grid-cols-2 gap-1 rounded-xl border border-zinc-800 bg-[#15151a] p-1">
               <button
@@ -810,7 +947,6 @@ export default function App() {
               </button>
             </div>
 
-            {/* Mevcut kombini kaydetme barı */}
             <div className="mt-3 flex gap-1.5">
               <input
                 type="text"
@@ -826,7 +962,6 @@ export default function App() {
               <button
                 onClick={handleSaveCurrentLook}
                 disabled={placements.length === 0}
-                title="Mevcut kombini tarayıcıya kaydet"
                 className="flex shrink-0 items-center gap-1 rounded-xl border border-amber-400/40 bg-amber-500/15 px-2.5 py-1.5 text-[11px] font-semibold text-amber-200 transition hover:bg-amber-400 hover:text-zinc-950 disabled:opacity-35"
               >
                 <Save className="h-3.5 w-3.5" />
@@ -834,7 +969,6 @@ export default function App() {
               </button>
             </div>
 
-            {/* Sekme İçeriği */}
             {rightTab === 'layers' ? (
               <div className="mt-3 flex-1 space-y-2 overflow-y-auto">
                 {placements.length === 0 ? (
@@ -938,6 +1072,43 @@ export default function App() {
           </div>
         </aside>
       </div>
+
+      {/* MOBİL ALT NAVİGASYON (Telefon ekranlarında tam ekran 3B deneyim) */}
+      <nav className="grid shrink-0 grid-cols-3 border-t border-zinc-800 bg-[#101014] p-1.5 lg:hidden">
+        <button
+          onClick={() => setMobileTab('catalog')}
+          className={`flex flex-col items-center gap-1 rounded-xl py-1.5 text-[11px] font-medium transition ${
+            mobileTab === 'catalog'
+              ? 'bg-amber-400/15 text-amber-300'
+              : 'text-zinc-400'
+          }`}
+        >
+          <Sparkles className="h-4 w-4" />
+          Katalog
+        </button>
+        <button
+          onClick={() => setMobileTab('stage')}
+          className={`flex flex-col items-center gap-1 rounded-xl py-1.5 text-[11px] font-medium transition ${
+            mobileTab === 'stage'
+              ? 'bg-amber-400/15 text-amber-300'
+              : 'text-zinc-400'
+          }`}
+        >
+          <Eye className="h-4 w-4" />
+          3B Sahne
+        </button>
+        <button
+          onClick={() => setMobileTab('controls')}
+          className={`flex flex-col items-center gap-1 rounded-xl py-1.5 text-[11px] font-medium transition ${
+            mobileTab === 'controls'
+              ? 'bg-amber-400/15 text-amber-300'
+              : 'text-zinc-400'
+          }`}
+        >
+          <Sliders className="h-4 w-4" />
+          Ayarlar ({placements.length})
+        </button>
+      </nav>
 
       {/* TEKLİF BRİFİ KARTI MODALI */}
       <QuoteBriefModal

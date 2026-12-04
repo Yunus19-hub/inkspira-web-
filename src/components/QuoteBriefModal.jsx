@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import {
   buildBriefText,
+  estimateSessionDuration,
   generateBriefCardPng,
 } from '../utils/briefCardGenerator';
 
@@ -162,8 +163,8 @@ export default function QuoteBriefModal({
             <div className="flex-1">
               <div className="mb-2 flex items-center justify-between text-xs font-medium text-zinc-300">
                 <span>Seçilen Tasarımlar ({placements.length})</span>
-                <span className="text-[11px] text-zinc-400">
-                  Ten: {skinTone?.name}
+                <span className="text-[11px] text-amber-300/90">
+                  {estimateSessionDuration(placements)}
                 </span>
               </div>
               <div className="max-h-44 space-y-2 overflow-y-auto pr-1">

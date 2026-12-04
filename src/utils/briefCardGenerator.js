@@ -44,6 +44,15 @@ function wrapText(ctx, text, maxWidth) {
   return lines;
 }
 
+// Yerleştirilen dövmelerin toplam boyutuna göre yaklaşık seans süresi tahmini (kesin süre sanatçıya aittir)
+export function estimateSessionDuration(placements) {
+  if (!placements || placements.length === 0) return '—';
+  const totalCm = placements.reduce((sum, p) => sum + Math.round((p.size || 0.2) * 100), 0);
+  const minHours = Math.max(0.5, Math.round((totalCm * 0.08) * 2) / 2);
+  const maxHours = Math.max(minHours + 0.5, Math.round((totalCm * 0.14) * 2) / 2);
+  return `~${minHours} – ${maxHours} saat (tahmini)`;
+}
+
 export function buildBriefText({ placements, skinTone, city, customerNote }) {
   const lines = [
     'INKSPIRA — Dövme Teklif & Tasarım Brifi',
@@ -55,6 +64,7 @@ export function buildBriefText({ placements, skinTone, city, customerNote }) {
   }
   lines.push(`Referans Ten Tonu: ${skinTone?.name || 'Buğday Ten'}`);
   lines.push(`Toplam Dövme Sayısı: ${placements.length}`);
+  lines.push(`Tahmini Seans Süresi: ${estimateSessionDuration(placements)}`);
   lines.push('');
 
   placements.forEach((p, idx) => {
@@ -198,6 +208,12 @@ export async function generateBriefCardPng({
   ctx.fillStyle = '#f3d57b';
   ctx.font = '600 22px Inter, system-ui, sans-serif';
   ctx.fillText(`YERLEŞTİRİLEN TASARIMLAR (${placements.length})`, 72, cursorY);
+
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#a1a1aa';
+  ctx.font = '500 17px Inter, system-ui, sans-serif';
+  ctx.fillText(`Seans: ${estimateSessionDuration(placements)}`, W - 72, cursorY);
+  ctx.textAlign = 'left';
   cursorY += 24;
 
   const visiblePlacements = placements.slice(0, 4);

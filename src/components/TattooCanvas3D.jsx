@@ -172,12 +172,24 @@ function filterDecalGeometry(rawGeo, centerPos, surfaceNormal, size) {
 }
 
 // SVG veya PNG görselini WebGL için 1024x1024 keskin CanvasTexture dokusuna dönüştürür
-// Yatay (flipX) ve dikey (flipY) aynalama desteği içerir.
-function loadSharpTexture(imageSrc, { flipX = false, flipY = false }, cacheMap) {
-  const cacheKey = `${imageSrc}|${flipX ? 1 : 0}|${flipY ? 1 : 0}`;
+// Yatay (flipX), dikey (flipY) aynalama ve mürekkep rengi (inkColor) desteği içerir.
+function loadSharpTexture(
+  imageSrc,
+  { flipX = false, flipY = false, inkColor = '#111111' },
+  cacheMap
+) {
+  const cacheKey = `${imageSrc}|${flipX ? 1 : 0}|${flipY ? 1 : 0}|${inkColor}`;
   if (cacheMap.has(cacheKey)) {
     return Promise.resolve(cacheMap.get(cacheKey));
   }
+
+  // SVG şablonlarında siyah mürekkep tonunu doğrudan değiştir (beyaz detaylar korunur)
+  const isSvgDataUrl =
+    typeof imageSrc === 'string' && imageSrc.startsWith('data:image/svg+xml');
+  const resolvedSrc =
+    isSvgDataUrl && inkColor && inkColor !== '#111111'
+      ? imageSrc.replaceAll('%23111111', encodeURIComponent(inkColor))
+      : imageSrc;
 
   return new Promise((resolve, reject) => {
     const img = new Image();
@@ -200,6 +212,16 @@ function loadSharpTexture(imageSrc, { flipX = false, flipY = false }, cacheMap) 
       ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
       ctx.restore();
 
+      // Kullanıcının yüklediği özel PNG'lerde seçili mürekkep tonunu nazikçe uygula
+      if (!isSvgDataUrl && inkColor && inkColor !== '#111111') {
+        ctx.save();
+        ctx.globalCompositeOperation = 'source-atop';
+        ctx.globalAlpha = 0.72;
+        ctx.fillStyle = inkColor;
+        ctx.fillRect(0, 0, size, size);
+        ctx.restore();
+      }
+
       const texture = new THREE.CanvasTexture(canvas);
       texture.colorSpace = THREE.SRGBColorSpace;
       texture.anisotropy = 8;
@@ -209,7 +231,7 @@ function loadSharpTexture(imageSrc, { flipX = false, flipY = false }, cacheMap) 
       resolve(texture);
     };
     img.onerror = (err) => reject(err);
-    img.src = imageSrc;
+    img.src = resolvedSrc;
   });
 }
 
@@ -220,6 +242,8 @@ const TattooCanvas3D = forwardRef(function TattooCanvas3D(
     activeTattoo,
     mode,
     skinTone,
+    lightingPreset = 'studio',
+    autoRotate = false,
     onPlaceTattoo,
     onMoveSelectedTattoo,
     onSelectPlacement,
@@ -241,6 +265,7 @@ const TattooCanvas3D = forwardRef(function TattooCanvas3D(
   const hoverMarkerRef = useRef(null);
   const textureCacheRef = useRef(new Map());
   const cameraAnimRef = useRef(null);
+  const lightsRef = useRef(null);
 
   const modeRef = useRef(mode);
   const activeTattooRef = useRef(activeTattoo);
@@ -347,6 +372,8 @@ const TattooCanvas3D = forwardRef(function TattooCanvas3D(
     const rimLight = new THREE.DirectionalLight(0xe5c158, 0.9);
     rimLight.position.set(0, 2.4, -2.8);
     scene.add(rimLight);
+
+    lightsRef.current = { hemiLight, keyLight, fillLight, rimLight };
 
     // Stüdyo platformu
     const pedestalGeo = new THREE.CylinderGeometry(0.68, 0.72, 0.03, 64);
@@ -699,6 +726,56 @@ const TattooCanvas3D = forwardRef(function TattooCanvas3D(
     skinMaterialRef.current.roughness = skinTone.roughness;
   }, [skinTone]);
 
+  // 2b. Stüdyo ışık modu güncelleme (Stüdyo / Gün Işığı / Gece)
+  useEffect(() => {
+    const lights = lightsRef.current;
+    const renderer = rendererRef.current;
+    if (!lights || !renderer) return;
+
+    const { hemiLight, keyLight, fillLight, rimLight } = lights;
+    if (lightingPreset === 'daylight') {
+      hemiLight.color.setHex(0xffffff);
+      hemiLight.groundColor.setHex(0x4a4852);
+      hemiLight.intensity = 1.25;
+      keyLight.color.setHex(0xffffff);
+      keyLight.intensity = 1.7;
+      fillLight.color.setHex(0xe8f0ff);
+      fillLight.intensity = 0.95;
+      rimLight.color.setHex(0xffffff);
+      rimLight.intensity = 0.55;
+      renderer.toneMappingExposure = 1.18;
+    } else if (lightingPreset === 'dramatic') {
+      hemiLight.color.setHex(0x3a3248);
+      hemiLight.groundColor.setHex(0x0d0d10);
+      hemiLight.intensity = 0.45;
+      keyLight.color.setHex(0xffe1b8);
+      keyLight.intensity = 1.75;
+      fillLight.color.setHex(0x6b7db3);
+      fillLight.intensity = 0.35;
+      rimLight.color.setHex(0xf3c64f);
+      rimLight.intensity = 1.55;
+      renderer.toneMappingExposure = 1.02;
+    } else {
+      hemiLight.color.setHex(0xfff5e8);
+      hemiLight.groundColor.setHex(0x1c1b22);
+      hemiLight.intensity = 0.95;
+      keyLight.color.setHex(0xfff2de);
+      keyLight.intensity = 1.55;
+      fillLight.color.setHex(0xd9e4ff);
+      fillLight.intensity = 0.65;
+      rimLight.color.setHex(0xe5c158);
+      rimLight.intensity = 0.9;
+      renderer.toneMappingExposure = 1.08;
+    }
+  }, [lightingPreset]);
+
+  // 2c. 360° otomatik vitrin dönüşü (Turntable)
+  useEffect(() => {
+    if (!controlsRef.current) return;
+    controlsRef.current.autoRotate = Boolean(autoRotate);
+    controlsRef.current.autoRotateSpeed = 1.65;
+  }, [autoRotate]);
+
   // 3. Yerleştirilen dövmeleri pürüzsüz ve sızmasız DecalGeometry ile yeniden üret
   useEffect(() => {
     if (!isLoaded || !decalsRootRef.current || bodyMeshesRef.current.length === 0) {
@@ -724,7 +801,11 @@ const TattooCanvas3D = forwardRef(function TattooCanvas3D(
         try {
           texture = await loadSharpTexture(
             item.imageSrc,
-            { flipX: Boolean(item.flipX), flipY: Boolean(item.flipY) },
+            {
+              flipX: Boolean(item.flipX),
+              flipY: Boolean(item.flipY),
+              inkColor: item.inkColor || '#111111',
+            },
             textureCacheRef.current
           );
         } catch {
