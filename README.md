@@ -2,7 +2,7 @@
 
 Tarayıcıda çalışan etkileşimli **3B dövme ön izleme ve teklif brifi** web uygulaması. Kullanıcılar hazır vektör şablonları veya kendi arka plansız PNG/SVG tasarımlarını 3B insan vücudu üzerinde kıvrımlara sararak deneyebilir, konum/boyut/açı ayarı yapabilir, kombinlerini tarayıcıya kaydedebilir ve dövme sanatçısına göndermek üzere yüksek çözünürlüklü **Teklif Brifi Kartı (PNG)** oluşturabilir.
 
-> **Canlı Demo:** *(Yayınlandıktan sonra Vercel / Netlify bağlantısı buraya eklenecek)*
+> **Canlı Demo:** [https://inkspira-web.vercel.app](https://inkspira-web.vercel.app)
 
 ---
 
@@ -30,8 +30,8 @@ Tarayıcıda çalışan etkileşimli **3B dövme ön izleme ve teklif brifi** we
 ## Yerel Kurulum
 
 ```bash
-git clone <repo-url>
-cd inkspira-web
+git clone https://github.com/Yunus19-hub/inkspira-web-.git
+cd inkspira-web-
 npm install
 npm run dev
 ```
