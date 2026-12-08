@@ -212,11 +212,10 @@ function loadSharpTexture(
       ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
       ctx.restore();
 
-      // Kullanıcının yüklediği özel PNG'lerde seçili mürekkep tonunu nazikçe uygula
+      // Özel PNG ve Yazı Dövmesi şablonlarında seçili mürekkep tonunu kenar yumuşaklığını koruyarak uygula
       if (!isSvgDataUrl && inkColor && inkColor !== '#111111') {
         ctx.save();
-        ctx.globalCompositeOperation = 'source-atop';
-        ctx.globalAlpha = 0.72;
+        ctx.globalCompositeOperation = 'source-in';
         ctx.fillStyle = inkColor;
         ctx.fillRect(0, 0, size, size);
         ctx.restore();

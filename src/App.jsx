@@ -21,9 +21,11 @@ import {
   Move,
   RefreshCw,
   Palette,
+  Type,
 } from 'lucide-react';
 import TattooCanvas3D from './components/TattooCanvas3D';
 import QuoteBriefModal from './components/QuoteBriefModal';
+import TextTattooBuilder from './components/TextTattooBuilder';
 import {
   INK_COLORS,
   LIGHTING_PRESETS,
@@ -84,7 +86,8 @@ export default function App() {
     return list.length > 0 ? list[list.length - 1].id : null;
   });
 
-  // Sağ panel sekmesi ve mobil alt sekme ('catalog' | 'stage' | 'controls')
+  // Sol panel sekmesi ('catalog' | 'text'), sağ panel sekmesi ve mobil alt sekme
+  const [leftTab, setLeftTab] = useState('catalog');
   const [savedLooks, setSavedLooks] = useState(() => loadSavedLooks());
   const [rightTab, setRightTab] = useState('layers');
   const [mobileTab, setMobileTab] = useState('stage');
@@ -300,6 +303,17 @@ export default function App() {
     setIsBriefOpen(true);
   };
 
+  const handleCreateTextTattoo = (textItem) => {
+    setCustomTattoos((prev) => [textItem, ...prev]);
+    setActiveTattooId(textItem.id);
+    setSelectedStyle('Tümü');
+    setSearchQuery('');
+    setMode('place');
+    setLeftTab('catalog');
+    setMobileTab('stage');
+    showToast(`"${textItem.name}" hazır — vücutta istediğin noktaya tıkla!`);
+  };
+
   const handleCustomUpload = (e) => {
     const file = e.target.files?.[0];
     e.target.value = '';
@@ -361,7 +375,7 @@ export default function App() {
                 INKSPIRA
               </h1>
               <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider text-amber-300">
-                3B Stüdyo V2
+                3B Stüdyo V2.5
               </span>
             </div>
             <p className="hidden text-[11px] text-zinc-400 sm:block">
@@ -459,103 +473,137 @@ export default function App() {
 
       {/* ANA ÇALIŞMA ALANI */}
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-        {/* SOL PANEL: DÖVME KATALOĞU */}
+        {/* SOL PANEL: DÖVME KATALOĞU & ÖZEL YAZI ÜRETİCİ */}
         <aside
           className={`${
             mobileTab === 'catalog' ? 'flex' : 'hidden'
           } min-h-0 flex-1 flex-col bg-[#101014] lg:flex lg:w-80 lg:flex-none lg:border-r lg:border-zinc-800/80`}
         >
-          <div className="border-b border-zinc-800/80 p-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-xs font-semibold uppercase tracking-widest text-amber-300/90">
-                Dövme Kataloğu ({filteredTattoos.length})
-              </h2>
+          {/* Sol Sekme Geçişi: Şablonlar | Yazı Üret */}
+          <div className="border-b border-zinc-800/80 p-3.5 pb-3">
+            <div className="grid grid-cols-2 gap-1 rounded-xl border border-zinc-800 bg-[#15151a] p-1">
               <button
-                onClick={() => fileInputRef.current?.click()}
-                className="flex items-center gap-1 rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 py-1 text-[11px] font-medium text-zinc-200 transition hover:border-amber-400/50 hover:text-amber-300"
+                onClick={() => setLeftTab('catalog')}
+                className={`flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-[11px] font-semibold transition ${
+                  leftTab === 'catalog'
+                    ? 'bg-zinc-800 text-amber-300'
+                    : 'text-zinc-400 hover:text-zinc-200'
+                }`}
               >
-                <Upload className="h-3 w-3" />
-                PNG Yükle
+                <Sparkles className="h-3 w-3" />
+                Şablonlar ({allTattoos.length})
               </button>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/png,image/svg+xml,image/webp"
-                onChange={handleCustomUpload}
-                className="hidden"
-              />
-            </div>
-
-            {/* Arama Kutusu */}
-            <div className="relative mt-3">
-              <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-zinc-500" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Model veya tarz ara (ör. ejderha, anka)..."
-                className="w-full rounded-xl border border-zinc-800 bg-[#15151a] py-1.5 pr-3 pl-8 text-xs text-zinc-100 placeholder-zinc-500 outline-none focus:border-amber-400/50"
-              />
-            </div>
-
-            <div className="mt-2.5 flex flex-wrap gap-1.5">
-              {TATTOO_STYLES.map((style) => (
-                <button
-                  key={style}
-                  onClick={() => setSelectedStyle(style)}
-                  className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition ${
-                    selectedStyle === style
-                      ? 'bg-amber-400 text-zinc-950'
-                      : 'border border-zinc-800 bg-zinc-900/70 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200'
-                  }`}
-                >
-                  {style}
-                </button>
-              ))}
+              <button
+                onClick={() => setLeftTab('text')}
+                className={`flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-[11px] font-semibold transition ${
+                  leftTab === 'text'
+                    ? 'bg-zinc-800 text-amber-300'
+                    : 'text-zinc-400 hover:text-zinc-200'
+                }`}
+              >
+                <Type className="h-3 w-3" />
+                Yazı Üret
+              </button>
             </div>
           </div>
 
-          <div className="grid flex-1 grid-cols-2 content-start gap-2.5 overflow-y-auto p-3.5 sm:grid-cols-3 lg:grid-cols-2">
-            {filteredTattoos.map((tattoo) => {
-              const isActive = activeTattoo?.id === tattoo.id;
-              return (
-                <button
-                  key={tattoo.id}
-                  onClick={() => {
-                    setActiveTattooId(tattoo.id);
-                    setMode('place');
-                    setMobileTab('stage');
-                  }}
-                  className={`group flex flex-col overflow-hidden rounded-2xl border p-2 text-left transition ${
-                    isActive
-                      ? 'border-amber-400/80 bg-amber-500/10 shadow-[0_0_20px_rgba(212,175,55,0.14)]'
-                      : 'border-zinc-800/90 bg-[#15151a] hover:border-zinc-700'
-                  }`}
-                >
-                  <div className="flex aspect-square w-full items-center justify-center rounded-xl bg-[#e7d6c6] p-2.5 transition group-hover:scale-[1.02]">
-                    <img
-                      src={tattoo.imageSrc}
-                      alt={tattoo.name}
-                      className="h-full w-full object-contain"
-                    />
-                  </div>
-                  <div className="mt-2 px-0.5">
-                    <div className="truncate text-xs font-semibold text-zinc-100">
-                      {tattoo.name}
-                    </div>
-                    <div className="mt-0.5 text-[10px] text-amber-300/80">
-                      {tattoo.style}
-                    </div>
-                  </div>
-                </button>
-              );
-            })}
-            {filteredTattoos.length === 0 && (
-              <div className="col-span-full py-10 text-center text-xs text-zinc-500">
-                Aramana uygun dövme bulunamadı.
+          {leftTab === 'text' ? (
+            <TextTattooBuilder onCreateTextTattoo={handleCreateTextTattoo} />
+          ) : (
+            <>
+              <div className="border-b border-zinc-800/80 p-4 pt-3">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-xs font-semibold uppercase tracking-widest text-amber-300/90">
+                    Katalog ({filteredTattoos.length})
+                  </h2>
+                  <button
+                    onClick={() => fileInputRef.current?.click()}
+                    className="flex items-center gap-1 rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 py-1 text-[11px] font-medium text-zinc-200 transition hover:border-amber-400/50 hover:text-amber-300"
+                  >
+                    <Upload className="h-3 w-3" />
+                    PNG Yükle
+                  </button>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/png,image/svg+xml,image/webp"
+                    onChange={handleCustomUpload}
+                    className="hidden"
+                  />
+                </div>
+
+                {/* Arama Kutusu */}
+                <div className="relative mt-3">
+                  <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-zinc-500" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Model veya tarz ara (ör. ejderha, anka)..."
+                    className="w-full rounded-xl border border-zinc-800 bg-[#15151a] py-1.5 pr-3 pl-8 text-xs text-zinc-100 placeholder-zinc-500 outline-none focus:border-amber-400/50"
+                  />
+                </div>
+
+                <div className="mt-2.5 flex flex-wrap gap-1.5">
+                  {TATTOO_STYLES.map((style) => (
+                    <button
+                      key={style}
+                      onClick={() => setSelectedStyle(style)}
+                      className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition ${
+                        selectedStyle === style
+                          ? 'bg-amber-400 text-zinc-950'
+                          : 'border border-zinc-800 bg-zinc-900/70 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200'
+                      }`}
+                    >
+                      {style}
+                    </button>
+                  ))}
+                </div>
               </div>
-            )}
-          </div>
+
+              <div className="grid flex-1 grid-cols-2 content-start gap-2.5 overflow-y-auto p-3.5 sm:grid-cols-3 lg:grid-cols-2">
+                {filteredTattoos.map((tattoo) => {
+                  const isActive = activeTattoo?.id === tattoo.id;
+                  return (
+                    <button
+                      key={tattoo.id}
+                      onClick={() => {
+                        setActiveTattooId(tattoo.id);
+                        setMode('place');
+                        setMobileTab('stage');
+                      }}
+                      className={`group flex flex-col overflow-hidden rounded-2xl border p-2 text-left transition ${
+                        isActive
+                          ? 'border-amber-400/80 bg-amber-500/10 shadow-[0_0_20px_rgba(212,175,55,0.14)]'
+                          : 'border-zinc-800/90 bg-[#15151a] hover:border-zinc-700'
+                      }`}
+                    >
+                      <div className="flex aspect-square w-full items-center justify-center rounded-xl bg-[#e7d6c6] p-2.5 transition group-hover:scale-[1.02]">
+                        <img
+                          src={tattoo.imageSrc}
+                          alt={tattoo.name}
+                          className="h-full w-full object-contain"
+                        />
+                      </div>
+                      <div className="mt-2 px-0.5">
+                        <div className="truncate text-xs font-semibold text-zinc-100">
+                          {tattoo.name}
+                        </div>
+                        <div className="mt-0.5 text-[10px] text-amber-300/80">
+                          {tattoo.style}
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
+                {filteredTattoos.length === 0 && (
+                  <div className="col-span-full py-10 text-center text-xs text-zinc-500">
+                    Aramana uygun dövme bulunamadı.
+                  </div>
+                )}
+              </div>
+            </>
+          )}
         </aside>
 
         {/* ORTA ALAN: 3B SAHNE */}
